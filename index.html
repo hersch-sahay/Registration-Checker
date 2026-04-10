@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Registration Checker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      border: 1px solid #e0e0e0;
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 460px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      color: #111;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #777;
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #444;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 15px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+      color: #111;
+      background: #fff;
+    }
+
+    input[type="text"]:focus {
+      border-color: #4285f4;
+    }
+
+    button {
+      margin-top: 14px;
+      width: 100%;
+      padding: 11px;
+      font-size: 15px;
+      font-weight: 500;
+      background: #4285f4;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #3367d6; }
+    button:disabled { background: #a0b8f0; cursor: not-allowed; }
+
+    .result {
+      margin-top: 22px;
+      padding: 16px;
+      border-radius: 8px;
+      font-size: 15px;
+      display: none;
+    }
+
+    .result.registered {
+      background: #e8f5e9;
+      border: 1px solid #a5d6a7;
+      color: #2e7d32;
+    }
+
+    .result.not-registered {
+      background: #fff3e0;
+      border: 1px solid #ffcc80;
+      color: #e65100;
+    }
+
+    .result.error {
+      background: #fce4ec;
+      border: 1px solid #f48fb1;
+      color: #b71c1c;
+    }
+
+    .result .icon {
+      font-size: 20px;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .result a {
+      display: inline-block;
+      margin-top: 10px;
+      color: #1565c0;
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .result a:hover { text-decoration: underline; }
+
+    .spinner {
+      display: none;
+      margin-top: 18px;
+      text-align: center;
+      color: #888;
+      font-size: 14px;
+    }
+
+    .spinner::before {
+      content: '';
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #ccc;
+      border-top-color: #4285f4;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Registration Checker</h1>
+    <p class="subtitle">Enter your full name to check if you are registered.</p>
+
+    <label for="nameInput">Full Name</label>
+    <input
+      type="text"
+      id="nameInput"
+      placeholder="e.g. Priya Sharma"
+      autocomplete="off"
+      onkeydown="if(event.key==='Enter') checkRegistration()"
+    />
+    <button onclick="checkRegistration()" id="checkBtn">Check Registration</button>
+
+    <div class="spinner" id="spinner">Checking...</div>
+    <div class="result" id="result"></div>
+  </div>
+
+  <script>
+    // ---------------------------------------------------------------
+    // CONFIGURATION — fill these in after setting up your service account
+    // ---------------------------------------------------------------
+    const SHEET_ID = '1viY3rjuqkwl7rde1vOPbUJaXztiHGhQa-pBI6F5AN84';
+    const SHEET_TAB = 'Sheet1';         // Change if your tab has a different name
+    const COLUMN_LETTER = 'B';          // Column B = "Full Name of the Participant"
+    const API_KEY = 'YOUR_API_KEY_HERE'; // Replace with your Google Sheets API key
+    const REGISTER_LINK = 'https://forms.gle/DZBWXjKjGWT7PRcG9';
+    // ---------------------------------------------------------------
+
+    async function checkRegistration() {
+      const nameInput = document.getElementById('nameInput');
+      const resultDiv = document.getElementById('result');
+      const spinner = document.getElementById('spinner');
+      const btn = document.getElementById('checkBtn');
+      const name = nameInput.value.trim();
+
+      if (!name) {
+        resultDiv.className = 'result error';
+        resultDiv.style.display = 'block';
+        resultDiv.innerHTML = '<span class="icon">⚠️</span> Please enter your name.';
+        return;
+      }
+
+      resultDiv.style.display = 'none';
+      spinner.style.display = 'block';
+      btn.disabled = true;
+
+      try {
+        const range = `${SHEET_TAB}!${COLUMN_LETTER}:${COLUMN_LETTER}`;
+        const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(range)}?key=${API_KEY}`;
+
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`API error: ${res.status}`);
+        }
+        const data = await res.json();
+        const rows = data.values || [];
+
+        // Flatten and normalize for case-insensitive comparison
+        const names = rows.flat().map(n => n.trim().toLowerCase());
+        const found = names.includes(name.toLowerCase());
+
+        spinner.style.display = 'none';
+        btn.disabled = false;
+        resultDiv.style.display = 'block';
+
+        if (found) {
+          resultDiv.className = 'result registered';
+          resultDiv.innerHTML = `<span class="icon">✅</span> <strong>Registered!</strong><br>Your name "<em>${name}</em>" was found in our records.`;
+        } else {
+          resultDiv.className = 'result not-registered';
+          resultDiv.innerHTML = `<span class="icon">❌</span> <strong>Not Registered.</strong><br>We could not find "<em>${name}</em>" in our records.<br><a href="${REGISTER_LINK}" target="_blank">👉 Click here to register</a>`;
+        }
+
+      } catch (err) {
+        spinner.style.display = 'none';
+        btn.disabled = false;
+        resultDiv.className = 'result error';
+        resultDiv.style.display = 'block';
+        resultDiv.innerHTML = `<span class="icon">⚠️</span> Something went wrong. Please try again later.<br><small style="color:#999">${err.message}</small>`;
+      }
+    }
+  </script>
+</body>
+</html>
